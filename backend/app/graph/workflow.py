@@ -4,6 +4,7 @@ from typing import Literal
 
 from langchain_ollama import ChatOllama
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
@@ -17,6 +18,7 @@ from app.tools.diagnostics import (
     describe_k8s_pod_status,
     get_k8s_pod_logs,
 )
+from app.tools.remediation import execute_safe_remediation
 
 
 class DiagnosisPlan(BaseModel):
@@ -55,10 +57,10 @@ def _build_alert_signature(state: IncidentState) -> str:
 
 def build_graph(
     checkpointer,
-    db_pool: AsyncConnectionPool,
+    db_pool: AsyncConnectionPool | None,
     semantic_cache: SemanticCache,
 ):
-    """Compiles the 5-node OpsPilot triage StateGraph with Postgres checkpointing."""
+    """Compiles the 7-node OpsPilot StateGraph with HITL interrupt and Postgres checkpointing."""
 
     async def ingest_alert_node(state: IncidentState) -> dict:
         alert_name = state.get("alert_name", "UnknownAlert")
@@ -87,7 +89,8 @@ def build_graph(
                 "proposed_action": diag.get("proposed_action"),
                 "confidence_score": float(diag.get("confidence_score", 0.9)),
                 "audit_trail": [
-                    f"[{_utc_now()}] Semantic Cache HIT (similarity={score}, {lookup['latency_ms']}ms). Skipped LLM diagnosis."
+                    f"[{_utc_now()}] Semantic Cache HIT (similarity={score}, {lookup['latency_ms']}ms). "
+                    "Skipped LLM diagnosis; routing to human approval gate."
                 ],
             }
 
@@ -100,21 +103,19 @@ def build_graph(
         }
 
     def route_after_cache(state: IncidentState) -> str:
-        """Conditional edge: short-circuit on semantic cache hit, otherwise gather telemetry."""
-        return END if state.get("cache_hit") else "gather_diagnostics"
+        """Cache hits skip diagnostics/LLM but still require human approval before remediation."""
+        return "human_approval_gate" if state.get("cache_hit") else "gather_diagnostics"
 
     async def gather_diagnostics_node(state: IncidentState) -> dict:
         service = state.get("service_name", "payment-worker")
         namespace = state.get("namespace", "default")
 
-        # Run synchronous read-only K8s & LocalStack SDK calls off the main event loop
         pod_status, log_bundle, aws_status = await asyncio.gather(
             asyncio.to_thread(describe_k8s_pod_status, service, namespace),
             asyncio.to_thread(get_k8s_pod_logs, service, namespace),
             asyncio.to_thread(check_aws_localstack_health, service),
         )
 
-        # Apply Day 4 Context Engineering Log Trimmer before sending anything to the LLM
         trim_result = trim_logs(log_bundle["raw_logs"], max_tokens=250)
 
         return {
@@ -190,7 +191,6 @@ def build_graph(
             action_type = plan.action_type
             proposed_action = plan.proposed_action
         except Exception as exc:
-            # Safe deterministic fallback if local LLM output fails JSON schema parsing
             rca_summary = (
                 f"Automated diagnosis fallback ({exc.__class__.__name__}): "
                 f"{service} reported {pod_status.get('reason', 'container errors')}."
@@ -199,7 +199,6 @@ def build_graph(
             action_type = "manual_escalation"
             proposed_action = f"kubectl describe pod -l app={service} -n {namespace}"
 
-        # Populate Redis Semantic Cache so duplicate/paraphrased alerts resolve in <200ms
         signature = _build_alert_signature(state)
         await semantic_cache.store(
             query_text=signature,
@@ -226,6 +225,89 @@ def build_graph(
             ],
         }
 
+    async def human_approval_gate_node(state: IncidentState) -> dict:
+        """
+        HITL Gate: Pauses the LangGraph thread in PostgreSQL until an SRE submits
+        Approve or Reject via POST /api/incidents/{thread_id}/decision.
+        """
+        decision = interrupt(
+            {
+                "thread_id": state.get("thread_id"),
+                "service_name": state.get("service_name"),
+                "namespace": state.get("namespace", "default"),
+                "action_type": state.get("action_type"),
+                "proposed_action": state.get("proposed_action"),
+                "rca_summary": state.get("rca_summary"),
+                "confidence_score": state.get("confidence_score"),
+                "message": "Review the RCA and approve or reject remediation to resume this thread.",
+            }
+        )
+
+        approved = bool(decision.get("approved", False))
+        reviewer_note = str(decision.get("reviewer_note", "")).strip()
+        dry_run = bool(decision.get("dry_run", True))
+
+        if approved:
+            return {
+                "human_approved": True,
+                "reviewer_note": reviewer_note,
+                "dry_run": dry_run,
+                "status": "EXECUTING",
+                "audit_trail": [
+                    f"[{_utc_now()}] Human APPROVED action '{state.get('action_type')}' "
+                    f"(dry_run={dry_run}). Note: {reviewer_note or 'None'}"
+                ],
+            }
+
+        return {
+            "human_approved": False,
+            "reviewer_note": reviewer_note,
+            "dry_run": dry_run,
+            "status": "REJECTED",
+            "execution_result": "Remediation rejected by human operator. No infrastructure changes made.",
+            "audit_trail": [
+                f"[{_utc_now()}] Human REJECTED proposed action. Note: {reviewer_note or 'None'}"
+            ],
+        }
+
+    def route_after_approval(state: IncidentState) -> str:
+        """Executes remediation ONLY when human_approved is explicitly True."""
+        return "execute_remediation" if state.get("human_approved") else END
+
+    async def execute_remediation_node(state: IncidentState) -> dict:
+        """Runs the guardrailed remediation tool off the event loop and audits to CloudWatch."""
+        action_type = state.get("action_type") or "manual_escalation"
+        service = state.get("service_name", "payment-worker")
+        namespace = state.get("namespace", "default")
+        dry_run = bool(state.get("dry_run", True))
+
+        try:
+            outcome = await asyncio.to_thread(
+                execute_safe_remediation,
+                action_type=action_type,
+                service_name=service,
+                namespace=namespace,
+                dry_run=dry_run,
+            )
+            return {
+                "status": "RESOLVED",
+                "execution_result": outcome["detail"],
+                "remediation_details": outcome,
+                "audit_trail": [
+                    f"[{_utc_now()}] Remediation {outcome['mode']}: {outcome['detail']} "
+                    f"(cloudwatch_audited={outcome['cloudwatch_audited']})."
+                ],
+            }
+        except Exception as exc:
+            return {
+                "status": "EXECUTION_FAILED",
+                "execution_result": f"Guardrail or execution error: {exc}",
+                "remediation_details": {"status": "FAILED", "error": str(exc)},
+                "audit_trail": [
+                    f"[{_utc_now()}] Remediation BLOCKED/FAILED: {exc}"
+                ],
+            }
+
     workflow = StateGraph(IncidentState)
 
     workflow.add_node("ingest_alert", ingest_alert_node)
@@ -233,6 +315,8 @@ def build_graph(
     workflow.add_node("gather_diagnostics", gather_diagnostics_node)
     workflow.add_node("retrieve_runbooks", retrieve_runbooks_node)
     workflow.add_node("diagnose_and_plan", diagnose_and_plan_node)
+    workflow.add_node("human_approval_gate", human_approval_gate_node)
+    workflow.add_node("execute_remediation", execute_remediation_node)
 
     workflow.add_edge(START, "ingest_alert")
     workflow.add_edge("ingest_alert", "check_semantic_cache")
@@ -240,12 +324,21 @@ def build_graph(
         "check_semantic_cache",
         route_after_cache,
         {
-            END: END,
+            "human_approval_gate": "human_approval_gate",
             "gather_diagnostics": "gather_diagnostics",
         },
     )
     workflow.add_edge("gather_diagnostics", "retrieve_runbooks")
     workflow.add_edge("retrieve_runbooks", "diagnose_and_plan")
-    workflow.add_edge("diagnose_and_plan", END)
+    workflow.add_edge("diagnose_and_plan", "human_approval_gate")
+    workflow.add_conditional_edges(
+        "human_approval_gate",
+        route_after_approval,
+        {
+            "execute_remediation": "execute_remediation",
+            END: END,
+        },
+    )
+    workflow.add_edge("execute_remediation", END)
 
     return workflow.compile(checkpointer=checkpointer)

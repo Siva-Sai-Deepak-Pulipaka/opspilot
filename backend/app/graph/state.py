@@ -31,9 +31,12 @@ class IncidentState(TypedDict, total=False):
     action_type: Optional[str]
     proposed_action: Optional[str]
 
-    # Human-in-the-loop approval & execution (wired into interrupt() on Day 6)
+    # Human-in-the-loop approval & remediation outcome
     human_approved: Optional[bool]
+    reviewer_note: Optional[str]
+    dry_run: bool
     execution_result: Optional[str]
+    remediation_details: Optional[dict[str, Any]]
 
     # Reducers: append/increment across nodes instead of overwriting
     iteration_count: Annotated[int, operator.add]
