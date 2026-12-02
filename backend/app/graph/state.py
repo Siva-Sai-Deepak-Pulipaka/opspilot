@@ -13,14 +13,25 @@ class IncidentState(TypedDict, total=False):
     summary: str
     alert_payload: dict[str, Any]
 
-    # Workflow tracking
+    # Workflow tracking & semantic cache telemetry
     status: str
+    cache_hit: bool
+    cache_similarity: float
 
-    # Investigation & remediation fields (populated on Days 3-5)
+    # Read-only diagnostic outputs
+    pod_status: dict[str, Any]
+    aws_status: dict[str, Any]
     logs_retrieved: list[str]
+    log_compression_pct: float
     runbook_context: list[str]
+
+    # Structured LLM diagnosis & remediation plan
     rca_summary: Optional[str]
+    confidence_score: float
+    action_type: Optional[str]
     proposed_action: Optional[str]
+
+    # Human-in-the-loop approval & execution (wired into interrupt() on Day 6)
     human_approved: Optional[bool]
     execution_result: Optional[str]
 

@@ -84,6 +84,13 @@ async def ingest_alert(alert: AlertCreateRequest, request: Request) -> dict[str,
     return {
         "thread_id": thread_id,
         "status": new_status,
+        "cache_hit": result.get("cache_hit", False),
+        "cache_similarity": result.get("cache_similarity", 0.0),
+        "log_compression_pct": result.get("log_compression_pct"),
+        "rca_summary": result.get("rca_summary"),
+        "confidence_score": result.get("confidence_score"),
+        "action_type": result.get("action_type"),
+        "proposed_action": result.get("proposed_action"),
         "checkpoint_id": checkpoint_id,
         "audit_trail": result.get("audit_trail", []),
     }

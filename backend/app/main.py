@@ -35,12 +35,14 @@ async def lifespan(app: FastAPI):
         await checkpointer.setup()
 
         redis_client = redis.from_url(settings.redis_url, decode_responses=True)
+        semantic_cache = SemanticCache(redis_client)
+
 
         app.state.db_pool = pool
         app.state.checkpointer = checkpointer
-        app.state.graph = build_graph(checkpointer)
         app.state.redis = redis_client
-        app.state.semantic_cache = SemanticCache(redis_client)
+        app.state.semantic_cache = semantic_cache
+        app.state.graph = build_graph(checkpointer, db_pool=pool, semantic_cache=semantic_cache)
 
         try:
             yield
