@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
   Cpu,
   Database,
   Play,
@@ -12,12 +10,15 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
+import { HitlApprovalPanel } from "./components/HitlApprovalPanel";
+import { TelemetryInspector } from "./components/TelemetryInspector";
 import {
   clearSemanticCache,
   fetchHealth,
   fetchIncidentDetail,
   fetchIncidents,
   streamAlertTriage,
+  submitApprovalDecision,
 } from "./lib/api";
 import type {
   AlertPayload,
@@ -65,9 +66,10 @@ export default function App() {
   const [selectedDetail, setSelectedDetail] = useState<IncidentDetailResponse | null>(null);
 
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
   const [streamEvents, setStreamEvents] = useState<StreamStepEvent[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [cacheNotice, setCacheNotice] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -102,7 +104,7 @@ export default function App() {
     setIsStreaming(true);
     setStreamEvents([]);
     setErrorMsg(null);
-    setCacheNotice(null);
+    setNoticeMsg(null);
 
     let activeThreadId: string | null = null;
 
@@ -179,11 +181,40 @@ export default function App() {
     }
   }
 
+  async function handleSubmitDecision(
+    approved: boolean,
+    reviewerNote: string,
+    dryRun: boolean,
+  ) {
+    if (!selectedThreadId) return;
+
+    setIsSubmittingDecision(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+
+    try {
+      const res = await submitApprovalDecision(selectedThreadId, {
+        approved,
+        reviewer_note: reviewerNote,
+        dry_run: dryRun,
+      });
+
+      setNoticeMsg(
+        `Thread ${res.thread_id} resumed cleanly → status is now ${res.status}.`,
+      );
+      await Promise.all([loadDashboard(), loadIncident(selectedThreadId)]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to submit decision.");
+    } finally {
+      setIsSubmittingDecision(false);
+    }
+  }
+
   async function handleClearCache() {
     try {
       const res = await clearSemanticCache();
-      setCacheNotice(`Cleared ${res.deleted_keys} Redis semantic cache entries.`);
-      setTimeout(() => setCacheNotice(null), 4000);
+      setNoticeMsg(`Cleared ${res.deleted_keys} Redis semantic cache entries.`);
+      setTimeout(() => setNoticeMsg(null), 4000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not clear Redis cache.");
     }
@@ -227,6 +258,7 @@ export default function App() {
             Redis Cache
           </span>
           <button
+            type="button"
             onClick={handleClearCache}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
           >
@@ -234,6 +266,7 @@ export default function App() {
             Clear Cache
           </button>
           <button
+            type="button"
             onClick={loadDashboard}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
           >
@@ -248,9 +281,9 @@ export default function App() {
           {errorMsg}
         </div>
       )}
-      {cacheNotice && (
-        <div className="mx-6 mt-4 px-4 py-2 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-200 text-sm">
-          {cacheNotice}
+      {noticeMsg && (
+        <div className="mx-6 mt-4 px-4 py-2.5 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-200 text-sm">
+          {noticeMsg}
         </div>
       )}
 
@@ -273,6 +306,7 @@ export default function App() {
               incidents.map((inc) => (
                 <button
                   key={inc.thread_id}
+                  type="button"
                   onClick={() => loadIncident(inc.thread_id)}
                   className={`w-full text-left p-3 rounded-lg border transition cursor-pointer ${
                     selectedThreadId === inc.thread_id
@@ -304,7 +338,7 @@ export default function App() {
           </div>
         </aside>
 
-        {/* Right Panel: Live Streamer & Incident Details */}
+        {/* Right Panel: Live Streamer, HITL Controls & Telemetry Inspector */}
         <main className="lg:col-span-8 space-y-6">
           {/* Alert Trigger Bar */}
           <section className="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
@@ -320,6 +354,7 @@ export default function App() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
+                  type="button"
                   disabled={isStreaming}
                   onClick={() => handleSimulateAlert("oom")}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-medium text-white cursor-pointer"
@@ -328,6 +363,7 @@ export default function App() {
                   {isStreaming ? "Streaming..." : "Fire OOMKilled Alert"}
                 </button>
                 <button
+                  type="button"
                   disabled={isStreaming}
                   onClick={() => handleSimulateAlert("imagePull")}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 border border-slate-700 text-sm font-medium text-slate-100 cursor-pointer"
@@ -383,15 +419,15 @@ export default function App() {
             )}
           </section>
 
-          {/* Selected Incident Diagnosis Summary */}
+          {/* Selected Incident Workspace */}
           <section className="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
             {!selectedDetail ? (
               <div className="py-12 text-center text-slate-500 text-sm">
                 Select an incident from the left sidebar or fire a new alert above to inspect its
-                checkpointed LangGraph state.
+                checkpointed LangGraph state and approve or reject remediation.
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                   <div>
                     <h3 className="text-base font-semibold text-slate-100">
@@ -411,52 +447,13 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* RCA & Proposed Action */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                      Root Cause Analysis
-                    </p>
-                    <p className="text-sm text-slate-200 leading-relaxed">
-                      {selectedDetail.graph_state.rca_summary ?? "Diagnosis pending..."}
-                    </p>
-                  </div>
+                <HitlApprovalPanel
+                  detail={selectedDetail}
+                  isSubmitting={isSubmittingDecision}
+                  onSubmitDecision={handleSubmitDecision}
+                />
 
-                  <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                      Proposed Action ({selectedDetail.graph_state.action_type ?? "pending"})
-                    </p>
-                    <code className="block text-xs text-emerald-300 bg-slate-900 p-2.5 rounded border border-slate-800 break-all">
-                      {selectedDetail.graph_state.proposed_action ?? "None yet"}
-                    </code>
-                    {selectedDetail.awaiting_approval && (
-                      <p className="mt-2.5 text-xs text-amber-300 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        Paused at human_approval_gate (Day 8 adds Approve / Reject buttons here)
-                      </p>
-                    )}
-                    {selectedDetail.graph_state.execution_result && (
-                      <p className="mt-2.5 text-xs text-emerald-300 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {selectedDetail.graph_state.execution_result}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Checkpointed Audit Trail */}
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                    PostgreSQL Checkpointed Audit Trail
-                  </p>
-                  <ul className="space-y-1.5 text-xs font-mono text-slate-300 bg-slate-950/70 border border-slate-800 rounded-lg p-3 max-h-52 overflow-y-auto">
-                    {(selectedDetail.graph_state.audit_trail ?? []).map((entry, idx) => (
-                      <li key={idx} className="leading-relaxed">
-                        {entry}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <TelemetryInspector detail={selectedDetail} />
               </div>
             )}
           </section>

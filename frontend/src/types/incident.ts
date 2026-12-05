@@ -17,6 +17,18 @@ export interface IncidentSummary {
   updated_at: string;
 }
 
+export interface RemediationDetails {
+  status: string;
+  mode?: string;
+  action_type?: string;
+  service_name?: string;
+  namespace?: string;
+  detail?: string;
+  timestamp?: string;
+  cloudwatch_audited?: boolean;
+  error?: string;
+}
+
 export interface IncidentDetailResponse {
   incident: IncidentSummary & { payload?: Record<string, unknown> };
   checkpoint_id: string | null;
@@ -28,6 +40,8 @@ export interface IncidentDetailResponse {
     status?: string;
     cache_hit?: boolean;
     cache_similarity?: number;
+    pod_status?: Record<string, unknown>;
+    aws_status?: Record<string, unknown>;
     log_compression_pct?: number;
     logs_retrieved?: string[];
     runbook_context?: string[];
@@ -37,7 +51,9 @@ export interface IncidentDetailResponse {
     proposed_action?: string;
     human_approved?: boolean;
     reviewer_note?: string;
+    dry_run?: boolean;
     execution_result?: string;
+    remediation_details?: RemediationDetails | null;
     audit_trail?: string[];
   };
 }
@@ -48,6 +64,23 @@ export interface AlertPayload {
   service_name: string;
   namespace: string;
   summary: string;
+}
+
+export interface ApprovalDecisionPayload {
+  approved: boolean;
+  reviewer_note: string;
+  dry_run: boolean;
+}
+
+export interface ApprovalDecisionResponse {
+  thread_id: string;
+  status: string;
+  human_approved: boolean;
+  reviewer_note: string;
+  execution_result: string | null;
+  remediation_details: RemediationDetails | null;
+  checkpoint_id: string | null;
+  audit_trail: string[];
 }
 
 export interface StreamStepEvent {

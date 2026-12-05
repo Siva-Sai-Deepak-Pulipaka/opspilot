@@ -1,11 +1,13 @@
 import type {
   AlertPayload,
+  ApprovalDecisionPayload,
+  ApprovalDecisionResponse,
   HealthStatus,
   IncidentDetailResponse,
   IncidentSummary,
 } from "../types/incident";
 
-const API_BASE = "http://localhost:8000";
+const API_BASE: string = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 export async function fetchHealth(): Promise<HealthStatus> {
   const res = await fetch(`${API_BASE}/health`);
@@ -28,6 +30,30 @@ export async function fetchIncidentDetail(threadId: string): Promise<IncidentDet
 export async function clearSemanticCache(): Promise<{ deleted_keys: number }> {
   const res = await fetch(`${API_BASE}/api/context/cache`, { method: "DELETE" });
   if (!res.ok) throw new Error(`Failed to clear cache (${res.status})`);
+  return res.json();
+}
+
+export async function submitApprovalDecision(
+  threadId: string,
+  payload: ApprovalDecisionPayload,
+): Promise<ApprovalDecisionResponse> {
+  const res = await fetch(`${API_BASE}/api/incidents/${threadId}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    let errorDetail = `Decision request failed (${res.status})`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) errorDetail = body.detail;
+    } catch {
+      // Keep default status message if response body is not JSON
+    }
+    throw new Error(errorDetail);
+  }
+
   return res.json();
 }
 
