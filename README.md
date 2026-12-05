@@ -38,7 +38,7 @@ flowchart TD
 
     B -.->|"Live Node Stream + Telemetry Tabs"| N["React + TypeScript + Tailwind Console"]
 
-
+```
 ---
 
 ## Step-by-Step Local Execution Guide (Zero API Cost)
