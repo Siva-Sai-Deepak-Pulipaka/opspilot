@@ -1,0 +1,38 @@
+[
+  {
+    "id": "eval-01-oom-exit137",
+    "query": "payment-worker pod keeps restarting in CrashLoopBackOff with ExitCode 137 after memory spiked past 64Mi",
+    "expected_source_file": "01-k8s-crashloop-oom.md",
+    "expected_keywords": ["ExitCode 137", "OOMKilled", "rollout restart"]
+  },
+  {
+    "id": "eval-02-oom-paraphrase",
+    "query": "Linux kernel killed container because application RAM usage exceeded configured resource limits during traffic burst",
+    "expected_source_file": "01-k8s-crashloop-oom.md",
+    "expected_keywords": ["OOM", "resources.limits.memory"]
+  },
+  {
+    "id": "eval-03-postgres-refused",
+    "query": "checkout workers throwing ConnectionRefusedError on settlement-db:5432 and psycopg.OperationalError",
+    "expected_source_file": "02-postgres-connection-refused.md",
+    "expected_keywords": ["5432", "max_connections", "pg_isready"]
+  },
+  {
+    "id": "eval-04-redis-eviction",
+    "query": "Redis pool latency spike detected above 600ms and OOM command not allowed when used memory exceeds maxmemory",
+    "expected_source_file": "03-redis-latency-eviction.md",
+    "expected_keywords": ["maxmemory", "allkeys-lru", "SLOWLOG"]
+  },
+  {
+    "id": "eval-05-ec2-status-check",
+    "query": "CloudWatch alarm StatusCheckFailed_System fired on production t3.micro EC2 host with SSH timeouts",
+    "expected_source_file": "04-aws-ec2-health-checks.md",
+    "expected_keywords": ["StatusCheckFailed_System", "describe-instance-status", "t3"]
+  },
+  {
+    "id": "eval-06-imagepull-auth",
+    "query": "Newly deployed billing-api pod stuck in Waiting with ImagePullBackOff and unauthorized authentication required",
+    "expected_source_file": "05-imagepullbackoff-registry.md",
+    "expected_keywords": ["ImagePullBackOff", "imagePullSecrets", "rollout undo"]
+  }
+]
