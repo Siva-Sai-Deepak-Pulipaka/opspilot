@@ -1,6 +1,7 @@
 import json
 import uuid
-from typing import Any, AsyncGenerator
+from collections.abc import AsyncGenerator
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -66,36 +67,34 @@ def _build_initial_state(thread_id: str, alert: AlertCreateRequest, payload_dict
 
 
 async def _register_incident(pool, thread_id: str, alert: AlertCreateRequest, payload_dict: dict[str, Any]) -> None:
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                """
-                INSERT INTO incidents (thread_id, alert_name, severity, service_name, namespace, status, payload)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    thread_id,
-                    alert.alert_name,
-                    alert.severity,
-                    alert.service_name,
-                    alert.namespace,
-                    "INGESTED",
-                    Jsonb(payload_dict),
-                ),
-            )
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute(
+            """
+            INSERT INTO incidents (thread_id, alert_name, severity, service_name, namespace, status, payload)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                thread_id,
+                alert.alert_name,
+                alert.severity,
+                alert.service_name,
+                alert.namespace,
+                "INGESTED",
+                Jsonb(payload_dict),
+            ),
+        )
 
 
 async def _update_incident_status(pool, thread_id: str, status: str) -> None:
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                """
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute(
+            """
                 UPDATE incidents
                 SET status = %s, updated_at = NOW()
                 WHERE thread_id = %s
                 """,
-                (status, thread_id),
-            )
+            (status, thread_id),
+        )
 
 
 @router.post("/alerts", status_code=201)
@@ -239,13 +238,12 @@ async def submit_approval_decision(
     pool = request.app.state.db_pool
     graph = request.app.state.graph
 
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                "SELECT thread_id, status FROM incidents WHERE thread_id = %s;",
-                (thread_id,),
-            )
-            incident = await cur.fetchone()
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute(
+            "SELECT thread_id, status FROM incidents WHERE thread_id = %s;",
+            (thread_id,),
+        )
+        incident = await cur.fetchone()
 
     if not incident:
         raise HTTPException(status_code=404, detail=f"Incident '{thread_id}' not found.")
@@ -292,17 +290,16 @@ async def list_incidents(request: Request) -> list[dict[str, Any]]:
     """Lists all recorded incidents from PostgreSQL, newest first."""
     pool = request.app.state.db_pool
 
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                """
-                SELECT thread_id, alert_name, severity, service_name, namespace, status, created_at, updated_at
-                FROM incidents
-                ORDER BY created_at DESC
-                LIMIT 50;
-                """
-            )
-            rows = await cur.fetchall()
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT thread_id, alert_name, severity, service_name, namespace, status, created_at, updated_at
+            FROM incidents
+            ORDER BY created_at DESC
+            LIMIT 50;
+            """
+        )
+        rows = await cur.fetchall()
 
     return rows
 
@@ -313,13 +310,12 @@ async def get_incident_detail(thread_id: str, request: Request) -> dict[str, Any
     pool = request.app.state.db_pool
     graph = request.app.state.graph
 
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                "SELECT * FROM incidents WHERE thread_id = %s;",
-                (thread_id,),
-            )
-            incident = await cur.fetchone()
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute(
+            "SELECT * FROM incidents WHERE thread_id = %s;",
+            (thread_id,),
+        )
+        incident = await cur.fetchone()
 
     if not incident:
         raise HTTPException(status_code=404, detail=f"Incident '{thread_id}' not found.")

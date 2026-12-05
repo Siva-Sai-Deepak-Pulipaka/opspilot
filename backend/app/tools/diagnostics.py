@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -105,7 +105,7 @@ def get_k8s_pod_logs(
         except Exception:
             pass
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     noise = [f"{now} INFO GET /health 200 OK req_id=probe{i}" for i in range(30)]
     retries = [
         f"{now} ERROR ConnectionRefusedError: Failed to connect to upstream settlement-db:5432 req_id=retry{i}"

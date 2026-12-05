@@ -1,6 +1,7 @@
-from collections import OrderedDict
 import re
+from collections import OrderedDict
 from typing import Any
+
 from pydantic import BaseModel
 
 # Patterns for high-churn fields that waste tokens and block deduplication

@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 
 from langchain_ollama import ChatOllama
@@ -45,7 +45,7 @@ class DiagnosisPlan(BaseModel):
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%H:%M:%SZ")
 
 
 def _build_alert_signature(state: IncidentState) -> str:
@@ -89,8 +89,8 @@ def build_graph(
                 "proposed_action": diag.get("proposed_action"),
                 "confidence_score": float(diag.get("confidence_score", 0.9)),
                 "audit_trail": [
-                    f"[{_utc_now()}] Semantic Cache HIT (similarity={score}, {lookup['latency_ms']}ms). "
-                    "Skipped LLM diagnosis; routing to human approval gate."
+                    (f"[{_utc_now()}] Semantic Cache HIT (similarity={score}, {lookup['latency_ms']}ms). "
+                    "Skipped LLM diagnosis; routing to human approval gate.")
                 ],
             }
 
@@ -254,8 +254,8 @@ def build_graph(
                 "dry_run": dry_run,
                 "status": "EXECUTING",
                 "audit_trail": [
-                    f"[{_utc_now()}] Human APPROVED action '{state.get('action_type')}' "
-                    f"(dry_run={dry_run}). Note: {reviewer_note or 'None'}"
+                    (f"[{_utc_now()}] Human APPROVED action '{state.get('action_type')}' "
+                    f"(dry_run={dry_run}). Note: {reviewer_note or 'None'}")
                 ],
             }
 
@@ -294,8 +294,8 @@ def build_graph(
                 "execution_result": outcome["detail"],
                 "remediation_details": outcome,
                 "audit_trail": [
-                    f"[{_utc_now()}] Remediation {outcome['mode']}: {outcome['detail']} "
-                    f"(cloudwatch_audited={outcome['cloudwatch_audited']})."
+                    (f"[{_utc_now()}] Remediation {outcome['mode']}: {outcome['detail']} "
+                    f"(cloudwatch_audited={outcome['cloudwatch_audited']}).")
                 ],
             }
         except Exception as exc:

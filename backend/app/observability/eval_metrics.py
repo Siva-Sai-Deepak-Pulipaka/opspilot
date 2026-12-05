@@ -1,5 +1,5 @@
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
 
 def compute_reciprocal_rank(retrieved_sources: Sequence[str], expected_source: str) -> float:

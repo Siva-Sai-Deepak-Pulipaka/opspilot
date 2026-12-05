@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
 from typing import Any
 
+import redis.asyncio as redis
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-import redis.asyncio as redis
 
 from app.api.alerts import router as alerts_router
 from app.api.context import router as context_router
@@ -74,16 +74,15 @@ async def health_check(request: Request) -> dict[str, Any]:
     pool: AsyncConnectionPool = request.app.state.db_pool
     redis_client: redis.Redis = request.app.state.redis
 
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute("SELECT extname FROM pg_extension WHERE extname = 'vector';")
-            vector_row = await cur.fetchone()
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute("SELECT extname FROM pg_extension WHERE extname = 'vector';")
+        vector_row = await cur.fetchone()
 
-            await cur.execute("SELECT to_regclass('public.checkpoints') AS tbl;")
-            ckpt_row = await cur.fetchone()
+        await cur.execute("SELECT to_regclass('public.checkpoints') AS tbl;")
+        ckpt_row = await cur.fetchone()
 
-            await cur.execute("SELECT to_regclass('public.incidents') AS tbl;")
-            inc_row = await cur.fetchone()
+        await cur.execute("SELECT to_regclass('public.incidents') AS tbl;")
+        inc_row = await cur.fetchone()
 
     redis_ok = await redis_client.ping()
 

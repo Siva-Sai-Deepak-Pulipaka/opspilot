@@ -4,8 +4,8 @@ import time
 import uuid
 from typing import Any
 
-from langchain_ollama import OllamaEmbeddings
 import redis.asyncio as redis
+from langchain_ollama import OllamaEmbeddings
 
 from app.config import settings
 

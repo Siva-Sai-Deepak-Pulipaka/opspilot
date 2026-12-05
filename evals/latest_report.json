@@ -1,0 +1,103 @@
+{
+  "evaluated_at": "2026-12-05T06:58:54.645528+00:00",
+  "use_reranker": true,
+  "with_judge": true,
+  "total_cases": 6,
+  "rag_metrics": {
+    "hit_at_1_pct": 100.0,
+    "hit_at_3_pct": 100.0,
+    "mrr": 1.0,
+    "avg_keyword_coverage_pct": 100.0,
+    "p50_latency_ms": 76720.21,
+    "p95_latency_ms": 113598.93,
+    "avg_llm_judge_score": 9.28
+  },
+  "log_trimmer_benchmark": {
+    "original_lines": 151,
+    "kept_lines": 2,
+    "original_tokens_est": 2427,
+    "trimmed_tokens_est": 30,
+    "compression_pct": 98.8
+  },
+  "semantic_cache_benchmark": {
+    "paraphrase_hit": false,
+    "paraphrase_similarity": 0.7793,
+    "paraphrase_latency_ms": 133.05,
+    "unrelated_hit": false,
+    "unrelated_similarity": 0.5678
+  },
+  "cases": [
+    {
+      "id": "eval-01-oom-exit137",
+      "expected_source_file": "01-k8s-crashloop-oom.md",
+      "top_retrieved_source": "01-k8s-crashloop-oom.md",
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "reciprocal_rank": 1.0,
+      "keyword_coverage": 1.0,
+      "latency_ms": 113598.93,
+      "judge_score": 9.5,
+      "judge_rationale": "The retrieved runbook excerpts accurately diagnose and remediate the incident query. The root cause analysis correctly identifies the Linux kernel OOM killer as the cause of the CrashLoopBackOff, and the remediation steps provide a clear and actionable plan to address the issue. The only minor improvement would be to include more specific guidance on how to determine if the memory limit is chronically undersized, such as providing a threshold for memory usage or a more detailed explanation of how to increase the memory limit in the deployment manifest."
+    },
+    {
+      "id": "eval-02-oom-paraphrase",
+      "expected_source_file": "01-k8s-crashloop-oom.md",
+      "top_retrieved_source": "01-k8s-crashloop-oom.md",
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "reciprocal_rank": 1.0,
+      "keyword_coverage": 1.0,
+      "latency_ms": 108737.15,
+      "judge_score": 9.5,
+      "judge_rationale": "The retrieved runbook excerpts accurately diagnose and remediate the incident query. The root cause analysis correctly identifies the Linux kernel OOM killer terminating the container due to excessive memory usage. The remediation steps are also well-defined and relevant to the incident query. The only minor improvement would be to include more specific guidance on how to determine the root cause of the memory usage issue, such as analyzing the container logs or system metrics. However, the overall accuracy and relevance of the runbook excerpts are high."
+    },
+    {
+      "id": "eval-03-postgres-refused",
+      "expected_source_file": "02-postgres-connection-refused.md",
+      "top_retrieved_source": "02-postgres-connection-refused.md",
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "reciprocal_rank": 1.0,
+      "keyword_coverage": 1.0,
+      "latency_ms": 76682.24,
+      "judge_score": 9.0,
+      "judge_rationale": "The retrieved runbook excerpts accurately diagnose and remediate the incident query. The symptoms and detection section correctly identifies the error messages emitted by the application logs, and the root cause analysis section provides a clear explanation of the possible causes of the ConnectionRefusedError. The remediation steps section offers actionable advice to resolve the issue, including checking database readiness, inspecting active connection counts, and restarting stateless worker deployments. The only minor issue is that the remediation steps do not explicitly mention checking the NetworkPolicy/SecurityGroup for blocking traffic on port 5432, which is mentioned in the root cause analysis section. However, this is a minor omission, and the overall accuracy and relevance of the runbook excerpts are high."
+    },
+    {
+      "id": "eval-04-redis-eviction",
+      "expected_source_file": "03-redis-latency-eviction.md",
+      "top_retrieved_source": "03-redis-latency-eviction.md",
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "reciprocal_rank": 1.0,
+      "keyword_coverage": 1.0,
+      "latency_ms": 76720.21,
+      "judge_score": 9.2,
+      "judge_rationale": "The retrieved runbook excerpts accurately diagnose and remediate the incident query. The symptoms and detection section correctly identifies the latency spike and OOM command issues, and the root cause analysis provides a clear explanation of the underlying problem. The remediation steps are also relevant and actionable. The only minor issue is that the remediation steps do not explicitly mention the need to adjust the `maxmemory-policy` to `allkeys-lru` for cache workloads, which is mentioned in the root cause analysis. However, this is a minor omission and the overall score reflects the high accuracy and relevance of the runbook excerpts."
+    },
+    {
+      "id": "eval-05-ec2-status-check",
+      "expected_source_file": "04-aws-ec2-health-checks.md",
+      "top_retrieved_source": "04-aws-ec2-health-checks.md",
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "reciprocal_rank": 1.0,
+      "keyword_coverage": 1.0,
+      "latency_ms": 62868.51,
+      "judge_score": 9.5,
+      "judge_rationale": "The retrieved runbook excerpts accurately diagnose and remediate the incident query. The symptoms and detection section correctly identifies the alarm triggers and instance state issues that indicate a status check failure. The root cause analysis section provides a clear explanation of the underlying causes for `StatusCheckFailed_System` and `StatusCheckFailed_Instance`. The remediation steps section provides actionable steps to resolve the issue, including stopping and starting the instance to migrate it to healthy hardware for `StatusCheckFailed_System` and enabling T3 Unlimited or scaling the instance type for `StatusCheckFailed_Instance` caused by CPU credit starvation. The only minor improvement would be to include a step to check for and address any underlying OS-level issues, such as a full root disk, in the remediation steps section."
+    },
+    {
+      "id": "eval-06-imagepull-auth",
+      "expected_source_file": "05-imagepullbackoff-registry.md",
+      "top_retrieved_source": "05-imagepullbackoff-registry.md",
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "reciprocal_rank": 1.0,
+      "keyword_coverage": 1.0,
+      "latency_ms": 79347.47,
+      "judge_score": 9.0,
+      "judge_rationale": "The retrieved runbook excerpts accurately diagnose and remediate the incident query. The symptoms and detection section correctly identifies the issue with the pod being stuck in Waiting with ImagePullBackOff and unauthorized authentication required. The root cause analysis section provides a clear explanation of the possible reasons for the issue, including non-existent image tags, registry URL typos, and missing imagePullSecrets credentials. The remediation steps section provides actionable steps to resolve the issue, including inspecting the pull error message, verifying the image name and tag, and confirming the imagePullSecrets is attached to the pod spec or default ServiceAccount. The only minor improvement would be to include a step to check the container registry for the image tag and to provide more specific guidance on how to roll back to the previous healthy deployment revision."
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 from typing import Any
+
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
@@ -131,13 +132,12 @@ async def hybrid_search(
     LIMIT %s;
     """
 
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                sql,
-                (query, vec_literal, vec_literal, candidate_limit),
-            )
-            rows = await cur.fetchall()
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.execute(
+            sql,
+            (query, vec_literal, vec_literal, candidate_limit),
+        )
+        rows = await cur.fetchall()
 
     results = [dict(row) for row in rows]
     for r in results:

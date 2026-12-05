@@ -1,5 +1,6 @@
 import operator
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
+
 from typing_extensions import TypedDict
 
 
@@ -26,17 +27,17 @@ class IncidentState(TypedDict, total=False):
     runbook_context: list[str]
 
     # Structured LLM diagnosis & remediation plan
-    rca_summary: Optional[str]
+    rca_summary: str | None
     confidence_score: float
-    action_type: Optional[str]
-    proposed_action: Optional[str]
+    action_type: str | None
+    proposed_action: str | None
 
     # Human-in-the-loop approval & remediation outcome
-    human_approved: Optional[bool]
-    reviewer_note: Optional[str]
+    human_approved: bool | None
+    reviewer_note: str | None
     dry_run: bool
-    execution_result: Optional[str]
-    remediation_details: Optional[dict[str, Any]]
+    execution_result: str | None
+    remediation_details: dict[str, Any] | None
 
     # Reducers: append/increment across nodes instead of overwriting
     iteration_count: Annotated[int, operator.add]

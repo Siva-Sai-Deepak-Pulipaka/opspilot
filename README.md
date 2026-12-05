@@ -1,29 +1,39 @@
-# OpsPilot — Autonomous AI Incident Triage & Remediation Platform
+# OpsPilot — Autonomous AI Incident Triage & Human-Gated Remediation
 
-OpsPilot is a zero-cost, locally runnable AI SRE platform that ingests infrastructure alerts, investigates container logs and internal SRE runbooks using Hybrid RAG and LangGraph, and pauses for human-in-the-loop approval before executing cluster remediation.
+[![OpsPilot CI](https://github.com/Siva-Sai-Deepak-Pulipaka/opspilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Siva-Sai-Deepak-Pulipaka/opspilot/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-Async-009688)
+![LangGraph](https://img.shields.io/badge/LangGraph-Durable%20HITL-orange)
+![React + TypeScript](https://img.shields.io/badge/React-TypeScript%20%2B%20Vite-61dafb)
 
-## Tech Stack
-- **Orchestration & Durability:** FastAPI, LangGraph, PostgreSQL (`AsyncPostgresSaver`)
-- **Hybrid RAG & Context Engineering:** `pgvector` + PostgreSQL Full-Text (`tsvector`) with Reciprocal Rank Fusion (RRF), structured LLM reranking, and token-budget log trimming
-- **Caching & Local Cloud Emulation:** Redis Semantic Cache, LocalStack (AWS), Kubernetes (`Kind`/`Minikube`), Ollama (`llama3.1` + `nomic-embed-text`)
-- **Frontend (In Progress):** React + TypeScript + Tailwind (Live SSE execution console)
+**OpsPilot** is a zero-cost, locally runnable AI Site Reliability Engineering (SRE) platform that ingests infrastructure alerts, investigates container logs and internal runbooks via **Hybrid RAG**, compresses noisy telemetry within strict token budgets, and **pauses on a durable PostgreSQL checkpoint** for human approval before executing guardrailed cluster remediation.
 
-## Current Build Progress
-- [x] **Day 1:** Docker infrastructure (`pgvector`, Redis, LocalStack), FastAPI async pool, and LangGraph Postgres checkpointer
-- [x] **Day 2:** Alert ingestion API (`POST /api/alerts`) and restart-durable LangGraph threads
-- [x] **Day 3:** Hybrid RAG pipeline (`pgvector` + `tsvector` RRF + Llama 3.1 structured reranker)
-- [x] **Day 4:** Context-engineering log trimmer (`pytest` verified) and Redis semantic cache
-- [ ] **Days 5–10:** Multi-node LangGraph tools, HITL interrupts, SSE streaming, React Ops Console, Langfuse tracing, and Ragas evals
 
-## Local Quick Start
-1. Copy `.env.example` to `.env`.
-2. Pull local models: `ollama pull llama3.1 && ollama pull nomic-embed-text`
-3. Start backing services: `docker compose up -d`
-4. Install and run backend:
-   ```powershell
-   cd backend
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -e ".[dev]"
-   python -m app.rag.ingest
-   python .\run.py
+![OpsPilot Live Operations Dashboard](docs/dashboard-preview.png)
+![OpsPilot Live Operations Console](docs/image.png)
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A["Monitoring Alert / Simulator"] -->|"POST /api/alerts/stream (SSE)"| B["FastAPI Async API"]
+    B --> C["LangGraph StateGraph<br/>(AsyncPostgresSaver Checkpoints)"]
+
+    C --> D["1. ingest_alert"]
+    D --> E["2. check_semantic_cache<br/>(Redis Cosine Similarity >= 0.82)"]
+
+    E -->|"Cache MISS"| F["3. gather_diagnostics<br/>(Read-Only K8s + LocalStack + Log Trimmer)"]
+    F --> G["4. retrieve_runbooks<br/>(pgvector + tsvector OR + RRF + Llama 3.1 Reranker)"]
+    G --> H["5. diagnose_and_plan<br/>(Llama 3.1 Structured RCA + Cache Write)"]
+    H --> I["6. human_approval_gate<br/>(LangGraph interrupt - Paused in Postgres)"]
+
+    E -->|"Cache HIT"| I
+
+    I -->|"POST /decision (Command resume)"| J{"SRE Decision"}
+    J -->|"Approved"| K["7. execute_remediation<br/>(Allowlist + RFC 1123 Guardrails)"]
+    K --> L["LocalStack CloudWatch Audit Trail"]
+    J -->|"Rejected"| M["Close Incident<br/>(Zero Mutations)"]
+
+    B -.->|"Live Node Stream + Telemetry Tabs"| N["React + TypeScript + Tailwind Console"]

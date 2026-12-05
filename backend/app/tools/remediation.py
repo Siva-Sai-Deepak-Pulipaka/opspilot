@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
+import contextlib
 import json
 import re
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -54,7 +55,7 @@ def validate_remediation_request(
 def emit_cloudwatch_audit_event(event_payload: dict[str, Any]) -> bool:
     """Writes an immutable remediation audit record to LocalStack CloudWatch Logs."""
     log_group = "/opspilot/remediation-audit"
-    log_stream = datetime.now(timezone.utc).strftime("audit-%Y-%m-%d")
+    log_stream = datetime.now(UTC).strftime("audit-%Y-%m-%d")
 
     try:
         logs = boto3.client(
@@ -66,15 +67,11 @@ def emit_cloudwatch_audit_event(event_payload: dict[str, Any]) -> bool:
             config=Config(connect_timeout=3, read_timeout=5, retries={"max_attempts": 1}),
         )
 
-        try:
+        with contextlib.suppress(logs.exceptions.ResourceAlreadyExistsException):
             logs.create_log_group(logGroupName=log_group)
-        except logs.exceptions.ResourceAlreadyExistsException:
-            pass
 
-        try:
+        with contextlib.suppress(logs.exceptions.ResourceAlreadyExistsException):
             logs.create_log_stream(logGroupName=log_group, logStreamName=log_stream)
-        except logs.exceptions.ResourceAlreadyExistsException:
-            pass
 
         logs.put_log_events(
             logGroupName=log_group,
@@ -103,7 +100,7 @@ def execute_safe_remediation(
     """
     validate_remediation_request(action_type, service_name, namespace)
 
-    timestamp = datetime.now(timezone.utc).isoformat()
+    timestamp = datetime.now(UTC).isoformat()
     mode = "DRY_RUN" if dry_run else "EXECUTED"
     detail = ""
 

@@ -1,7 +1,8 @@
-from pathlib import Path
 import re
-from langchain_ollama import OllamaEmbeddings
+from pathlib import Path
+
 import psycopg
+from langchain_ollama import OllamaEmbeddings
 
 from app.config import settings
 
